@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Ein Festtagsgruß</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:linear-gradient(#0d1b3d,#2d4a7c) fixed;color:#f4f8ff;font-family:Georgia,serif;text-align:center;padding:calc(24px + env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom))}
+main{max-width:440px;margin:auto}
+h1{font:italic 2.3rem Georgia,serif;color:#ffe3a3;margin-bottom:18px}
+.rahmen{position:relative;aspect-ratio:3/4;max-height:62vh;margin:auto;border:12px solid #8a5a2b;outline:3px solid #e8c577;outline-offset:-15px;border-radius:180px 180px 14px 14px;overflow:hidden;background:#08112a;box-shadow:0 14px 40px #0008}
+.rahmen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s}
+.rahmen img.an{opacity:1}
+p{font-size:1.12rem;line-height:1.75;margin-top:26px}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#start{position:fixed;inset:0;z-index:3;background:#0d1b3d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#start button{font:1.3rem Georgia,serif;padding:16px 30px;border:0;border-radius:40px;background:#ffe3a3;color:#0d1b3d}
+#start[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Für dich</h1>
+  <button id="btn">Geschenk öffnen</button>
+  <span>Dann schüttle dein Handy (oder tippe auf den Bildschirm).</span>
+</div>
+<canvas id="c"></canvas>
+<main>
+  <h1>Ein Festtagsgruß</h1>
+  <div class="rahmen" id="show"></div>
+  <p>Der Winter bringt Schnee<br>und somit für manch einen Leid,<br>aber bei uns kommt das nicht so weit.</p>
+  <p>Soll der Schnee uns geleiten<br>in guten als auch schlechten Zeiten,<br>und ist der Schnee auch nicht zu finden,<br>so gebe ich dir eine Fee und einen Vogel.</p>
+  <p>Beide haben sie Flügel<br>und werden mal in den Süden ziehen,<br>doch sobald sie die Sonne vermissen,<br>zu dir zurückkommen.</p>
+  <p>Und damit du sie nicht vergisst,<br>machen die Momentaufnahmen<br>einen Augenblick weniger trist.</p>
+</main>
+<script>
+// ---- Diashow ----
+const ANZAHL = 12, DAUER = 4000;   // Fotos: 1.jpg bis 12.jpg
+const show = document.getElementById('show');
+const bilder = [];
+for (let i = 1; i <= ANZAHL; i++) {
+  const img = new Image();
+  img.src = i + '.jpg';
+  img.alt = 'Foto ' + i;
+  show.appendChild(img);
+  bilder.push(img);
+}
+let n = 0;
+bilder[0].className = 'an';
+function weiter() {
+  bilder[n].className = '';
+  n = (n + 1) % ANZAHL;
+  bilder[n].className = 'an';
+}
+let timer = setInterval(weiter, DAUER);
+show.onclick = () => { weiter(); clearInterval(timer); timer = setInterval(weiter, DAUER); };
+
+// ---- Schnee ----
+const c = document.getElementById('c'), x = c.getContext('2d');
+let W, H, wind = 0, wirbel = 0;
+function groesse() {
+  W = innerWidth; H = innerHeight;
+  const d = devicePixelRatio || 1;
+  c.width = W * d; c.height = H * d;
+  x.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', groesse);
+groesse();
+const flocken = Array.from({length: 220}, () => ({
+  x: Math.random() * W, y: Math.random() * H,
+  r: 1 + Math.random() * 3, vx: 0, vy: 0, p: Math.random() * 6
+}));
+function schuetteln(staerke) {
+  wirbel = Math.min(1, wirbel + staerke);
+  for (const f of flocken) {
+    f.vx += (Math.random() - .5) * 18 * staerke;
+    f.vy += (Math.random() - .7) * 18 * staerke;
+  }
+}
+function zeichnen(t) {
+  x.clearRect(0, 0, W, H);
+  x.fillStyle = '#fff';
+  const sichtbar = 60 + Math.floor(160 * wirbel);
+  for (let i = 0; i < sichtbar; i++) {
+    const f = flocken[i];
+    f.vx *= .96; f.vy *= .96;
+    f.x += f.vx + Math.sin(t / 900 + f.p) * .4 + wind * f.r * .2;
+    f.y += f.vy + f.r * .4;
+    f.x = (f.x + W) % W;
+    f.y = (f.y + H) % H;
+    x.globalAlpha = .35 + f.r / 7;
+    x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill();
+  }
+  wirbel *= .995;
+  requestAnimationFrame(zeichnen);
+}
+requestAnimationFrame(zeichnen);
+
+// ---- Schütteln & Kippen ----
+let alt = null;
+function bewegung(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x === null) return;
+  if (alt) {
+    const ruck = Math.abs(a.x - alt.x) + Math.abs(a.y - alt.y) + Math.abs(a.z - alt.z);
+    if (ruck > 12) schuetteln(Math.min(1, ruck / 40));
+  }
+  alt = {x: a.x, y: a.y, z: a.z};
+  const iOS = /iPhone|iPad/.test(navigator.userAgent);
+  wind = (iOS ? a.x : -a.x) / 5;
+}
+document.getElementById('btn').onclick = async (e) => {
+  e.stopPropagation();
+  try {
+    // iPhone fragt hier nach Erlaubnis
+    if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) {
+      await DeviceMotionEvent.requestPermission();
+    }
+  } catch (err) { console.log(err); }
+  addEventListener('devicemotion', bewegung);
+  document.getElementById('start').hidden = true;
+  schuetteln(.7);
+};
+addEventListener('click', () => schuetteln(.5));
+</script>
+</body>
+</html>
